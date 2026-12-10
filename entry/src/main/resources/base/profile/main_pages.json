@@ -1,0 +1,11 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/GomokuPage",
+    "pages/OthelloPage",
+    "pages/DotsPage",
+    "pages/PlanesPage",
+    "pages/TonePage",
+    "pages/PoisonPage"
+  ]
+}

@@ -1,0 +1,25 @@
+# 构建产物与缓存
+build/
+.hvigor/
+.cxx/
+node_modules/
+oh_modules/
+.test-tmp/
+
+# IDE 工程缓存
+.idea/
+*.iml
+
+# 本机配置与签名材料（公开仓库绝不提交）
+local.properties
+*.p12
+*.cer
+*.p7b
+*.csr
+*.key
+*.keystore
+*.jks
+
+# 系统垃圾
+.DS_Store
+Thumbs.db

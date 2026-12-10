@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "双人同屏游戏中心"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "游戏中心主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "游戏中心"
+    },
+    {
+      "name": "mic_reason",
+      "value": "学说话需要录音才能比对你的模仿"
+    }
+  ]
+}
