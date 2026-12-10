@@ -31,7 +31,13 @@ struct OthelloPage {
   private game: OthelloGame = new OthelloGame();
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  /** 静态层：底板、格线、星位、可落子提示、未在翻转的棋子 */
+  private staticCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private sfx: Sfx = getSfx();
+
+  // 可落子提示按局面缓存：只在静态层重画时按 key 判断要不要重算
+  private legalCache: number[] = [];
+  private legalKey: string = '';
 
   // 翻转动画状态：哪几个格子、从什么颜色翻过来、起点时间、定时器
   private flipIndexes: number[] = [];
@@ -160,12 +166,16 @@ struct OthelloPage {
     this.flipIndexes = indexes;
     this.flipFromColor = from;
     this.flipStart = Date.now();
+    // 先把新局面的静态层画出来（翻转子不画），动画帧只刷上层
+    this.renderStatic();
     this.flipTimer = setInterval(() => {
       if (Date.now() - this.flipStart >= FLIP_MS) {
         this.stopFlipTimer();
         this.flipIndexes = [];
+        // 动画结束把翻转后的颜色落进静态层，再清空上层
+        this.renderStatic();
       }
-      this.render();
+      this.renderFlip();
     }, FLIP_FRAME_MS);
   }
 
@@ -189,7 +199,13 @@ struct OthelloPage {
   }
 
   private render(): void {
-    const ctx: CanvasRenderingContext2D = this.ctx;
+    this.renderStatic();
+    this.renderFlip();
+  }
+
+  /** 静态层：只在局面变化或尺寸变化时重画 */
+  private renderStatic(): void {
+    const ctx: CanvasRenderingContext2D = this.staticCtx;
     const size: number = Math.min(ctx.width, ctx.height);
     if (size <= 0) {
       return;
@@ -241,9 +257,9 @@ struct OthelloPage {
       ctx.fill();
     }
 
-    // 可落子提示
+    // 可落子提示：局面没变就直接用缓存
     if (this.game.winner === NONE) {
-      const legal: number[] = this.game.legalMovesFor(this.game.current);
+      const legal: number[] = this.legalMoves();
       for (let i = 0; i < legal.length; i++) {
         const idx: number = legal[i];
         const row: number = Math.floor(idx / this.game.size);
@@ -257,26 +273,18 @@ struct OthelloPage {
       }
     }
 
-    // 棋子
+    // 棋子：正在翻转的留给上层画
     const r: number = cell * 0.42;
     for (let i = 0; i < this.game.cells.length; i++) {
       const v: number = this.game.cells[i];
-      if (v === EMPTY) {
+      if (v === EMPTY || this.flipProgress(i) >= 0) {
         continue;
       }
       const row: number = Math.floor(i / this.game.size);
       const col: number = i % this.game.size;
       const cx: number = pad + (col + 0.5) * cell;
       const cy: number = pad + (row + 0.5) * cell;
-      const p: number = this.flipProgress(i);
-      if (p < 0) {
-        this.drawDisc(ctx, cx, cy, r, v);
-      } else {
-        // 前半个动画显示旧颜色，后半个显示新颜色；宽度按 |1-2p| 收缩再展开
-        const scaleX: number = Math.max(0.06, Math.abs(1 - p * 2));
-        const color: number = p < 0.5 ? this.flipFromColor : v;
-        this.drawDiscScaled(ctx, cx, cy, r, color, scaleX);
-      }
+      this.drawDisc(ctx, cx, cy, r, v);
     }
 
     // 最后一手标记
@@ -291,6 +299,47 @@ struct OthelloPage {
       ctx.arc(cx, cy, Math.max(2, r * 0.2), 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  /** 动画层：每帧只清上层，画正在翻转的棋子 */
+  private renderFlip(): void {
+    const ctx: CanvasRenderingContext2D = this.ctx;
+    const size: number = Math.min(ctx.width, ctx.height);
+    if (size <= 0) {
+      return;
+    }
+    ctx.clearRect(0, 0, ctx.width, ctx.height);
+    if (this.flipIndexes.length === 0 || this.cell <= 0) {
+      return;
+    }
+    const pad: number = this.pad;
+    const cell: number = this.cell;
+    const r: number = cell * 0.42;
+    for (let i = 0; i < this.flipIndexes.length; i++) {
+      const idx: number = this.flipIndexes[i];
+      const p: number = this.flipProgress(idx);
+      if (p < 0) {
+        continue;
+      }
+      const row: number = Math.floor(idx / this.game.size);
+      const col: number = idx % this.game.size;
+      const cx: number = pad + (col + 0.5) * cell;
+      const cy: number = pad + (row + 0.5) * cell;
+      // 前半个动画显示旧颜色，后半个显示新颜色；宽度按 |1-2p| 收缩再展开
+      const scaleX: number = Math.max(0.06, Math.abs(1 - p * 2));
+      const color: number = p < 0.5 ? this.flipFromColor : this.game.cells[idx];
+      this.drawDiscScaled(ctx, cx, cy, r, color, scaleX);
+    }
+  }
+
+  /** 可落子提示按局面缓存：静态层重画时才判断要不要重算 */
+  private legalMoves(): number[] {
+    const key: string = `${this.game.current}|${this.game.winner}|${this.game.cells.join(',')}`;
+    if (key !== this.legalKey) {
+      this.legalKey = key;
+      this.legalCache = this.game.legalMovesFor(this.game.current);
+    }
+    return this.legalCache;
   }
 
   private drawDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, player: number): void {
@@ -464,6 +513,13 @@ struct OthelloPage {
 
       // 棋盘
       Stack({ alignContent: Alignment.Bottom }) {
+        // 静态层：底板、格线、提示、不在翻转的棋子，只在局面/尺寸变化时重画
+        Canvas(this.staticCtx)
+          .width('100%')
+          .aspectRatio(1)
+          .borderRadius(10)
+
+        // 动画层：只画正在翻转的棋子，每帧只清这一层
         Canvas(this.ctx)
           .width('100%')
           .aspectRatio(1)
