@@ -3,10 +3,9 @@ import { Sfx, getSfx } from '../common/Sfx';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { Recorder } from '../common/Recorder';
-import {
-  ToneTrack, ToneScore, extractTrack, normalizeTrack, trimSilence,
-  compareTracks, verdict, SILENT, pitchRange
-} from '../game/ToneMatch';
+import { ToneTrack, ToneScore, verdict, SILENT } from '../game/ToneMatch';
+import { ToneScorePack } from '../game/ToneScoreCore';
+import { scorePackAsync } from '../game/ToneScorer';
 
 /** 阶段：粉方出题 → 蓝方听/模仿/得分 → 蓝方出题 → 粉方听/模仿/得分 → 结算 */
 const PH_COVER_PINK_CH: number = 0;
@@ -70,6 +69,10 @@ struct TonePage {
   private refTrack: ToneTrack = new ToneTrack();
   private candTrack: ToneTrack = new ToneTrack();
   private counted: boolean = false;
+  /** 打分是否正在后台跑，避免重复提交 */
+  private scoring: boolean = false;
+  /** 重开时自增，丢弃上一次还没回来的打分结果 */
+  private scoreToken: number = 0;
 
   private blueScore: ToneScore = new ToneScore();
   private pinkScore: ToneScore = new ToneScore();
@@ -134,6 +137,7 @@ struct TonePage {
     this.refRangeText = '';
     this.resultVisible = true;
     this.counted = false;
+    this.scoreToken = this.scoreToken + 1;
     this.pinkChallenge = [];
     this.blueChallenge = [];
     this.blueImitation = [];
@@ -228,22 +232,52 @@ struct TonePage {
     this.hint = this.listenCount >= 2 ? '听完了就开始模仿' : '再听一遍也行';
   }
 
-  private tracksOf(ref: number[], cand: number[]): void {
-    const refRaw: ToneTrack = extractTrack(Recorder.toFloat(ref));
-    const candRaw: ToneTrack = extractTrack(Recorder.toFloat(cand));
-    const refTrack: ToneTrack = normalizeTrack(trimSilence(refRaw));
-    const candTrack: ToneTrack = normalizeTrack(trimSilence(candRaw));
-    this.refTrack = refTrack;
-    this.candTrack = candTrack;
-    this.refRangeText = `题目音域 ${pitchRange(refTrack).toFixed(1)} 个半音`;
+  /**
+   * 抽曲线 + 打分都放到后台线程（taskpool），每条 PCM 只抽一次，
+   * 原来是 tracksOf 抽两次、compareTracks 再抽两次，共四遍 YIN。
+   */
+  private async scoreInBackground(ref: number[], cand: number[]): Promise<ToneScorePack | undefined> {
+    if (this.scoring) {
+      return undefined;
+    }
+    this.scoring = true;
+    const token: number = this.scoreToken;
+    this.hint = '正在算分…';
+    this.redraw();
+    try {
+      const pack: ToneScorePack = await scorePackAsync(Recorder.toFloat(ref), Recorder.toFloat(cand));
+      if (token !== this.scoreToken) {
+        return undefined;
+      }
+      return pack;
+    } finally {
+      this.scoring = false;
+    }
   }
 
-  private scoreBlue(): void {
-    this.tracksOf(this.pinkChallenge, this.blueImitation);
-    const s: ToneScore = compareTracks(
-      extractTrack(Recorder.toFloat(this.pinkChallenge)),
-      extractTrack(Recorder.toFloat(this.blueImitation))
-    );
+  /** 把后台返回的分数与曲线装回页面：展示轨道与旧 tracksOf 完全一致 */
+  private applyPack(pack: ToneScorePack): void {
+    const refTrack: ToneTrack = new ToneTrack();
+    for (let i = 0; i < pack.refSemis.length; i++) {
+      refTrack.semitones.push(pack.refSemis[i]);
+    }
+    const candTrack: ToneTrack = new ToneTrack();
+    for (let i = 0; i < pack.candSemis.length; i++) {
+      candTrack.semitones.push(pack.candSemis[i]);
+    }
+    this.refTrack = refTrack;
+    this.candTrack = candTrack;
+    this.refRangeText = `题目音域 ${pack.score.refRange.toFixed(1)} 个半音`;
+  }
+
+  private async scoreBlue(): Promise<void> {
+    const pack: ToneScorePack | undefined =
+      await this.scoreInBackground(this.pinkChallenge, this.blueImitation);
+    if (pack === undefined) {
+      return;
+    }
+    this.applyPack(pack);
+    const s: ToneScore = pack.score;
     this.blueScore = s;
     this.blueTotal = s.overall;
     this.bluePitch = s.pitch;
@@ -257,12 +291,14 @@ struct TonePage {
     this.redraw();
   }
 
-  private scorePink(): void {
-    this.tracksOf(this.blueChallenge, this.pinkImitation);
-    const s: ToneScore = compareTracks(
-      extractTrack(Recorder.toFloat(this.blueChallenge)),
-      extractTrack(Recorder.toFloat(this.pinkImitation))
-    );
+  private async scorePink(): Promise<void> {
+    const pack: ToneScorePack | undefined =
+      await this.scoreInBackground(this.blueChallenge, this.pinkImitation);
+    if (pack === undefined) {
+      return;
+    }
+    this.applyPack(pack);
+    const s: ToneScore = pack.score;
     this.pinkScore = s;
     this.pinkTotal = s.overall;
     this.pinkPitch = s.pitch;
