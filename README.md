@@ -100,13 +100,13 @@
 
 **素材来源与授权**
 
-- 图标与部分音效来自 Kenney（`kenney.nl`）的 7 个 CC0（公有领域）素材包：`interface-sounds`、`impact-sounds`、`casino-audio`、`music-jingles`、`digital-audio`、`boardgame-pack`、`board-game-icons`，可商用、无需署名，这里仍保留出处。
+- 图标与部分音效来自 [Kenney](https://kenney.nl) 的 7 个 CC0（公有领域）素材包：`interface-sounds`、`impact-sounds`、`casino-audio`、`music-jingles`、`digital-audio`、`boardgame-pack`、`board-game-icons`，可商用、无需署名，这里仍保留出处。
 - 项目里真正用到的图片只有 9 个：六张大厅图标（`ic_gomoku` / `ic_othello` / `ic_dots` / `ic_planes` / `ic_tone` / `ic_poison`，取自 `board-game-icons` 的 `Double (128px)`）、`meeple_blue.png` / `meeple_pink.png`（`boardgame-pack` 的 `pieceBlue_single04.png` 按亮度归一化重新着色）、`candy.png`（Pillow 自绘的糖纸糖）。
 - 音频统一转成 44.1 kHz / 单声道 / 16-bit PCM，并去掉首尾静音：
   `ffmpeg -y -i in.ogg -ac 1 -ar 44100 -sample_fmt s16 -af "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.02" out.wav`
 - 七个音效**全部可以自由分发**：`place.wav` / `win.wav` 由仓库自带的 `tools/make_sfx.py` 现场合成（纯 Python 正弦 + 噪声包络，44.1 kHz / 16-bit 单声道，随机噪声起音所以每次重跑细节略有不同）；`flip` / `candy` / `fire` / `click` / `fail` 来自 Kenney 素材包（CC0）并经上述流程处理。
 - 仓库里不再包含任何第三方授权受限的音效素材；`tools/make_sfx.py` 也能重新生成 `flip.wav`，需要时可以整组替换。
-- 想再下载更多 Kenney 包（开发者备注）：从素材页拿 `data-download-id`（= hex("assets/<slug>")），用 `kenney.nl/download-link/<hexid>` 请求下载地址，并带上 `referer` 头（`kenney.nl/assets/<slug>`，不带会被 403）；返回的是带 expires 的签名 zip 地址。
+- 想再下载更多 Kenney 包（开发者备注）：从 [Kenney 素材页](https://kenney.nl/assets) 拿 `data-download-id`（= hex("assets/<slug>")），用 `https://kenney.nl/download-link/<hexid>` 请求下载地址，并带上 `referer` 头（`https://kenney.nl/assets/<slug>`，不带会被 403）；返回的是带 expires 的签名 zip 地址。
 
 
 **玩法说明**
