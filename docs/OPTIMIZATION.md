@@ -38,4 +38,5 @@
 | --- | --- | --- |
 | Sfx 单例 + 释放 | 七个页面共用一个 `Sfx`，`aboutToDisappear` 里释放 SoundPool | `common/Sfx.ets`、七个页面 |
 | 重复 `redraw` 合并 | 定时器 + `setTimeout(0)` 双触发改为只画一次 | 五处页面 |
+| DTW 滚动数组 | `dtwMeanCost` 的 n×m 矩阵改为滚动两行，结果逐位一致 | `game/ToneMatch.ets` |
 | DTW 滚动两行 | `n×m` 二维数组改为两行滚动，结果逐位一致 | `game/ToneMatch.ets` `dtwMeanCost` |

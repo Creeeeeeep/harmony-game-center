@@ -6,14 +6,20 @@ import { resourceManager } from '@kit.LocalizationKit';
 /**
  * 极简音效播放器：用 SoundPool 播放 rawfile 里的短音效。
  * 初始化失败（比如没有音频设备）时静默降级，不影响游戏本身。
+ *
+ * 整个应用只保留一个实例（见 getSfx）：SoundPool 建一次、七个 wav 只加载一次，
+ * 页面切换不再各自 new 一份。页面用 init/release 成对引用计数，最后一个页面
+ * 退出时才真正释放。
  */
 export class Sfx {
   private pool: media.SoundPool | undefined = undefined;
   private ids: Map<string, number> = new Map<string, number>();
   private ready: boolean = false;
   private failed: boolean = false;
+  private refs: number = 0;
 
   async init(context: common.UIAbilityContext): Promise<void> {
+    this.refs += 1;
     if (this.ready || this.failed) {
       return;
     }
@@ -40,6 +46,28 @@ export class Sfx {
     }
   }
 
+  /**
+   * 页面退出时调用；引用计数归零才真正释放 SoundPool。
+   * 用引用计数是为了避免「新页面 aboutToAppear 已 init、旧页面 aboutToDisappear 才 release」
+   * 这种先后顺序把正在用的池子关掉。
+   */
+  release(): void {
+    this.refs = this.refs > 0 ? this.refs - 1 : 0;
+    if (this.refs > 0) {
+      return;
+    }
+    const pool: media.SoundPool | undefined = this.pool;
+    this.pool = undefined;
+    this.ready = false;
+    this.failed = false;
+    this.ids.clear();
+    if (pool !== undefined) {
+      pool.release().catch((err: Object) => {
+        console.warn(`[Sfx] 释放失败: ${JSON.stringify(err)}`);
+      });
+    }
+  }
+
   play(name: string): void {
     if (!this.ready || this.pool === undefined) {
       return;
@@ -57,4 +85,14 @@ export class Sfx {
   tap(): void {
     this.play('click');
   }
+}
+
+let shared: Sfx | undefined = undefined;
+
+/** 全局共享的音效播放器：SoundPool 只建一次，七个页面共用 */
+export function getSfx(): Sfx {
+  if (shared === undefined) {
+    shared = new Sfx();
+  }
+  return shared;
 }

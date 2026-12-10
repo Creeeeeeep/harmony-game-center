@@ -1,5 +1,5 @@
 import { router } from '@kit.ArkUI';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { Recorder } from '../common/Recorder';
@@ -82,7 +82,7 @@ struct TonePage {
   private accent: string = '#E8453C';
   private hintColor: string = '#E8C46A';
 
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
 
   aboutToAppear(): void {
     this.sfx.init(getContext(this) as common.UIAbilityContext);
@@ -95,6 +95,7 @@ struct TonePage {
 
   aboutToDisappear(): void {
     this.stopTicker();
+    this.sfx.release();
   }
 
   private async requestMic(): Promise<void> {
@@ -313,7 +314,7 @@ struct TonePage {
   }
 
   private redraw(): void {
-    this.render();
+    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，避免同一笔状态改动画两遍
     setTimeout(() => {
       this.render();
     }, 0);

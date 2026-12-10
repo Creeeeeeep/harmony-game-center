@@ -360,15 +360,10 @@ export function dtwMeanCost(a: number[], b: number[]): number {
   if (n === 0 || m === 0) {
     return 12;
   }
-  const cost: number[][] = [];
+  // 只需上一行：空间从 O(n×m) 降到 O(m)，运算顺序与二维写法完全一致，结果逐位相同
+  let prev: number[] = [];
   for (let i = 0; i < n; i++) {
-    const row: number[] = [];
-    for (let j = 0; j < m; j++) {
-      row.push(0);
-    }
-    cost.push(row);
-  }
-  for (let i = 0; i < n; i++) {
+    const cur: number[] = [];
     for (let j = 0; j < m; j++) {
       let c: number = 0;
       const va: number = a[i];
@@ -381,20 +376,21 @@ export function dtwMeanCost(a: number[], b: number[]): number {
         c = DTW_SILENT_COST;
       }
       if (i === 0 && j === 0) {
-        cost[i][j] = c;
+        cur.push(c);
       } else if (i === 0) {
-        cost[0][j] = cost[0][j - 1] + c;
+        cur.push(cur[j - 1] + c);
       } else if (j === 0) {
-        cost[i][0] = cost[i - 1][0] + c;
+        cur.push(prev[0] + c);
       } else {
-        const best: number = Math.min(cost[i - 1][j - 1], Math.min(cost[i - 1][j], cost[i][j - 1]));
-        cost[i][j] = best + c;
+        const best: number = Math.min(prev[j - 1], Math.min(prev[j], cur[j - 1]));
+        cur.push(best + c);
       }
     }
+    prev = cur;
   }
   // 路径长度用 |n-m| + 较小长度近似（省一次回溯）
   const pathLen: number = Math.max(n, m);
-  return cost[n - 1][m - 1] / pathLen;
+  return prev[m - 1] / pathLen;
 }
 
 /** 一次比对的分数明细 */

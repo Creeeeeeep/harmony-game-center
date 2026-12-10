@@ -1,7 +1,7 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { PoisonGame, CandyPick, RoundRecord, BLUE, PINK, NONE, CANDY_COUNT, otherPlayer } from '../game/PoisonCandy';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 
 /** 阶段：交接遮罩 → 先手选毒 → 再交接 → 后手选毒 → 吃糖 → 本局结算 → 整场结束 */
 const PH_COVER = 0;
@@ -56,7 +56,7 @@ struct PoisonPage {
   @State revealPoison: boolean = false;
 
   private game: PoisonGame = new PoisonGame(CANDY_COUNT);
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
   private counted: boolean = false;
   private readonly tiles: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -81,6 +81,10 @@ struct PoisonPage {
     AppStorage.setOrCreate<number>('poisonDraws', this.draws);
     this.sfx.init(getContext(this) as common.UIAbilityContext);
     this.startMatch();
+  }
+
+  aboutToDisappear(): void {
+    this.sfx.release();
   }
 
   // ---------- 流程 ----------

@@ -2,7 +2,7 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { DotsAndBoxes, Move, NONE, BLUE, PINK, DRAW, EDGE_H, EDGE_V } from '../game/DotsAndBoxes';
 import { DotsMap, rectMap, generateMap, MAX_MAP_SIZE } from '../game/DotsMap';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 
 /** 画线动画时长（毫秒） */
 const DRAW_MS: number = 160;
@@ -43,7 +43,7 @@ struct DotsPage {
   private game: DotsAndBoxes = new DotsAndBoxes(3);
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
 
   // 由 render() 计算并缓存，供触摸命中使用
   private originX: number = 0;
@@ -85,6 +85,7 @@ struct DotsPage {
 
   aboutToDisappear(): void {
     this.stopAnim();
+    this.sfx.release();
   }
 
   private restart(map: DotsMap, mode: number, blueFirst: boolean): void {
@@ -153,7 +154,7 @@ struct DotsPage {
   }
 
   private redraw(): void {
-    this.render();
+    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，避免同一笔状态改动画两遍
     setTimeout(() => {
       this.render();
     }, 0);

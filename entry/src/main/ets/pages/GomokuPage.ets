@@ -1,7 +1,7 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { GomokuGame, Move, NONE, BLACK, WHITE, DRAW } from '../game/Gomoku';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 
 /**
  * 五子棋对局面：双人同屏轮流落子。
@@ -24,7 +24,7 @@ struct GomokuPage {
   private game: GomokuGame = new GomokuGame();
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
 
   // 由 render() 计算并缓存，供触摸命中使用
   private pad: number = 0;
@@ -43,6 +43,10 @@ struct GomokuPage {
     AppStorage.setOrCreate<number>('gomokuDraws', this.draws);
     this.sfx.init(getContext(this) as common.UIAbilityContext);
     this.restart(true);
+  }
+
+  aboutToDisappear(): void {
+    this.sfx.release();
   }
 
   private restart(blackFirst: boolean): void {
@@ -80,8 +84,7 @@ struct GomokuPage {
   }
 
   private redraw(): void {
-    this.render();
-    // Canvas 内容在状态刷新后可能被重建，下一帧补一次绘制
+    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，避免同一笔状态改动画两遍
     setTimeout(() => {
       this.render();
     }, 0);

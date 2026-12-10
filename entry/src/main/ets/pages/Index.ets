@@ -1,6 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 
 /**
  * 游戏中心大厅：五子棋 + 黑白棋 + 点与方格，双人同屏，战绩在本次运行内累计。
@@ -33,7 +33,7 @@ struct Index {
   @StorageLink('poisonPinkWins') pnPinkWins: number = 0;
   @StorageLink('poisonDraws') pnDraws: number = 0;
 
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
 
   aboutToAppear(): void {
     this.sfx.init(getContext(this) as common.UIAbilityContext);
@@ -55,6 +55,10 @@ struct Index {
     AppStorage.setOrCreate<number>('poisonBlueWins', this.pnBlueWins);
     AppStorage.setOrCreate<number>('poisonPinkWins', this.pnPinkWins);
     AppStorage.setOrCreate<number>('poisonDraws', this.pnDraws);
+  }
+
+  aboutToDisappear(): void {
+    this.sfx.release();
   }
 
   /** 大厅里的游戏入口卡片（参数都是常量，可以用 @Builder） */

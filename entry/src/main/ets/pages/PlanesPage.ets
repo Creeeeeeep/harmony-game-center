@@ -6,7 +6,7 @@ import {
   SHOT_NONE, SHOT_MISS, SHOT_BODY, SHOT_NOSE, SHOT_DOWN_BODY,
   PLANE_COUNT, GRID_SIZE
 } from '../game/Airplanes';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 
 /** 蓝方摆飞机（遮罩） */
 const PHASE_COVER_BLUE: number = 0;
@@ -59,7 +59,7 @@ struct PlanesPage {
   private pinkBoard: PlaneBoard = new PlaneBoard(GRID_SIZE);
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
 
   // 由 render() 缓存，供命中判定
   private pad: number = 0;
@@ -94,6 +94,7 @@ struct PlanesPage {
 
   aboutToDisappear(): void {
     this.stopAnim();
+    this.sfx.release();
   }
 
   /** 回到最初的遮罩，重新开始 */
@@ -135,7 +136,7 @@ struct PlanesPage {
   }
 
   private redraw(): void {
-    this.render();
+    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，避免同一笔状态改动画两遍
     setTimeout(() => {
       this.render();
     }, 0);

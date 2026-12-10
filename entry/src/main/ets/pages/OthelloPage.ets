@@ -1,7 +1,7 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { OthelloGame, Move, NONE, BLACK, WHITE, DRAW, EMPTY } from '../game/Othello';
-import { Sfx } from '../common/Sfx';
+import { Sfx, getSfx } from '../common/Sfx';
 
 /** 翻转动画时长（毫秒） */
 const FLIP_MS: number = 220;
@@ -31,7 +31,7 @@ struct OthelloPage {
   private game: OthelloGame = new OthelloGame();
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
-  private sfx: Sfx = new Sfx();
+  private sfx: Sfx = getSfx();
 
   // 翻转动画状态：哪几个格子、从什么颜色翻过来、起点时间、定时器
   private flipIndexes: number[] = [];
@@ -65,6 +65,7 @@ struct OthelloPage {
 
   aboutToDisappear(): void {
     this.stopFlipTimer();
+    this.sfx.release();
   }
 
   private restart(blackFirst: boolean): void {
@@ -121,8 +122,7 @@ struct OthelloPage {
   }
 
   private redraw(): void {
-    this.render();
-    // Canvas 内容在状态刷新后可能被重建，下一帧补一次绘制
+    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，避免同一笔状态改动画两遍
     setTimeout(() => {
       this.render();
     }, 0);

@@ -269,5 +269,5 @@ powershell -ExecutionPolicy Bypass -File tools\run-logic-tests.ps1
 ## 开源许可
 
 - 代码与工程文件：**Apache License 2.0**，Copyright (c) 2026 Creeeeeeep，全文见 [LICENSE](LICENSE)。
-- 第三方素材：Kenney 素材为 CC0（公有领域）；`place.wav` / `win.wav` 来自爱给网，商用前请自行核对授权（见上文「素材来源与授权」）。
+- 第三方素材：Kenney 素材为 CC0（公有领域）；`place.wav` / `win.wav` 由仓库自带的 `tools/make_sfx.py` 合成，可自由分发。早期草稿曾用过爱给网音效，现已全部替换；如从历史版本取回旧文件，请自行核对授权。
 - README 里的截图为真机 BLK-AL80（HarmonyOS 6.1.0.145）拍摄。
