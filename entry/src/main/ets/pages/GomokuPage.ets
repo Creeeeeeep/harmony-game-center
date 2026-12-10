@@ -24,6 +24,8 @@ struct GomokuPage {
   private game: GomokuGame = new GomokuGame();
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  /** 静态层：底板、网格、星位，只在布局变化时重画 */
+  private staticCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private sfx: Sfx = getSfx();
 
   // 由 render() 计算并缓存，供触摸命中使用
@@ -84,9 +86,9 @@ struct GomokuPage {
   }
 
   private redraw(): void {
-    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，避免同一笔状态改动画两遍
+    // 状态刷新可能重建 Canvas：统一放到下一帧画一次，只重画棋子层
     setTimeout(() => {
-      this.render();
+      this.renderStones();
     }, 0);
   }
 
@@ -114,7 +116,13 @@ struct GomokuPage {
   }
 
   private render(): void {
-    const ctx: CanvasRenderingContext2D = this.ctx;
+    this.renderStatic();
+    this.renderStones();
+  }
+
+  /** 静态层：底板、网格、星位。第一次布局或尺寸变化时画一次即可 */
+  private renderStatic(): void {
+    const ctx: CanvasRenderingContext2D = this.staticCtx;
     const size: number = Math.min(ctx.width, ctx.height);
     if (size <= 0) {
       return;
@@ -155,6 +163,21 @@ struct GomokuPage {
       ctx.arc(sx, sy, Math.max(2, gap * 0.08), 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  /** 棋子层：棋子、最后一手、五连高亮。每次落子/悔棋/重开只清这一层 */
+  private renderStones(): void {
+    const ctx: CanvasRenderingContext2D = this.ctx;
+    const size: number = Math.min(ctx.width, ctx.height);
+    if (size <= 0) {
+      return;
+    }
+    ctx.clearRect(0, 0, ctx.width, ctx.height);
+    if (this.gap <= 0) {
+      return;
+    }
+    const pad: number = this.pad;
+    const gap: number = this.gap;
 
     // 棋子
     const r: number = gap * 0.44;
@@ -364,6 +387,13 @@ struct GomokuPage {
 
       // 棋盘
       Stack({ alignContent: Alignment.Bottom }) {
+        // 静态层：底板、网格、星位，只在布局变化时重画
+        Canvas(this.staticCtx)
+          .width('100%')
+          .aspectRatio(1)
+          .borderRadius(8)
+
+        // 棋子层：每次落子/悔棋/重开只清这一层
         Canvas(this.ctx)
           .width('100%')
           .aspectRatio(1)
