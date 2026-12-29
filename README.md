@@ -1,29 +1,51 @@
-# 游戏中心 · 五子棋 / 黑白棋 / 点与方格 / 飞机棋 / 学说话 / 毒糖试炼
+# HarmonyOS 双人游戏中心
 
-鸿蒙（HarmonyOS / ArkTS / ArkUI Stage 模型）单机双人同屏小游戏。一个大厅 + 六个游戏页，后面加象棋、飞行棋之类只需新增页面和一张卡。
+一台设备，两人同屏。用 ArkTS 和 ArkUI 的 Stage 模型实现五子棋、黑白棋、点与方格、飞机棋、学说话和毒糖试炼。
 
-真机截图（BLK-AL80 / HarmonyOS 6.1.0.145）：
-
-| 大厅 | 五子棋终局 | 黑白棋终局 |
+| 大厅 | 学说话 · 评分 | 点与方格 · 随机地图 |
 | --- | --- | --- |
-| ![大厅](docs/screenshots/device-lobby-6.jpeg) | ![五子棋](docs/screenshots/device-gomoku-win.jpeg) | ![黑白棋](docs/screenshots/device-othello-end.jpeg) |
+| ![游戏大厅](docs/screenshots/device-lobby-6.jpeg) | ![语音模仿打分](docs/screenshots/device-tone-score2.jpeg) | ![不规则点阵](docs/screenshots/device-dots-random.jpeg) |
+
+真机截图来自 BLK-AL80，HarmonyOS 6.1.0.145。
+
+## 先跑游戏逻辑
+
+从仓库根目录运行，推荐 Node.js 24。无需 HarmonyOS SDK 或第三方依赖。
+
+```bash
+node tools/run-logic-tests.mjs
+```
+
+六套规则测试共 389 个断言。另有 13 组语音评分对照，检查减少音高提取次数前后的结果是否一致。界面绘制、录音权限和真机交互需要单独验证。
+
+- [语音打分](entry/src/main/ets/game/ToneMatch.ets) 用 DTW 对齐两段速度不同的音高曲线。
+- [随机地图](entry/src/main/ets/game/DotsMap.ets) 生成连通的不规则区域，固定种子可以复现棋盘。
+- [五子棋页面](entry/src/main/ets/pages/GomokuPage.ets) 将棋盘底图与落子绘制分层。
+
+[构建与安装](#构建方式) · [测试覆盖](#规则逻辑已单独验证) · [界面适配](#屏幕适配与系统栏)
+
+<details>
+<summary>查看其余真机截图</summary>
+
+| 五子棋 · 终局 | 黑白棋 · 终局 |
+| --- | --- |
+| ![五子棋](docs/screenshots/device-gomoku-win.jpeg) | ![黑白棋](docs/screenshots/device-othello-end.jpeg) |
 
 | 点与方格 · 开局 | 点与方格 · 圈格 | 点与方格 · 终局 |
 | --- | --- | --- |
 | ![点阵开局](docs/screenshots/device-dots-start.jpeg) | ![圈格](docs/screenshots/device-dots-play.jpeg) | ![点阵终局](docs/screenshots/device-dots-end.jpeg) |
 
-| 点与方格 · 随机地图 | 随机地图 · 画线 |
+| 随机地图 · 画线 | 飞机棋 · 摆机 |
 | --- | --- |
-| ![随机地图](docs/screenshots/device-dots-random.jpeg) | ![随机地图画线](docs/screenshots/device-dots-random-play.jpeg) |
+| ![随机地图画线](docs/screenshots/device-dots-random-play.jpeg) | ![飞机棋摆机](docs/screenshots/device-planes-placed.jpeg) |
 
 | 五子棋 · 玩法说明 | 黑白棋 · 玩法说明 |
 | --- | --- |
 | ![五子棋规则](docs/screenshots/device-gomoku-rules.jpeg) | ![黑白棋规则](docs/screenshots/device-othello-rules.jpeg) |
-| ![飞机棋摆机](docs/screenshots/device-planes-placed.jpeg) | ![飞机棋终局](docs/screenshots/device-planes-end.jpeg) |
 
-| 学说话 · 出题 | 学说话 · 打分 |
+| 飞机棋 · 终局 | 学说话 · 出题 |
 | --- | --- |
-| ![学说话出题](docs/screenshots/device-tone-cover.jpeg) | ![学说话打分](docs/screenshots/device-tone-score2.jpeg) |
+| ![飞机棋终局](docs/screenshots/device-planes-end.jpeg) | ![学说话出题](docs/screenshots/device-tone-cover.jpeg) |
 
 | 毒糖试炼 · 选毒交接 | 毒糖试炼 · 本局结算 |
 | --- | --- |
@@ -32,6 +54,8 @@
 | 毒糖试炼 · 糖果与米宝 |
 | --- |
 | ![糖果与米宝](docs/screenshots/device-poison-candy.jpeg) |
+
+</details>
 
 ## 已实现
 
@@ -155,6 +179,7 @@ gomoku-center/
 │   ├── planes-tests.ts                飞机棋用例（75 断言，含四种朝向与随机摆机）
 │   ├── tone-tests.ts                  学说话用例（35 断言：基频、DTW、质量门）
 │   ├── poison-tests.ts                毒糖试炼用例（122 断言：三局总分、加赛、重合毒糖）
+│   ├── run-logic-tests.mjs            跨平台规则与评分对照测试
 │   ├── run-logic-tests.ps1            复制 .ets → .ts 后跑六套用例
 │   ├── autoplay-plan.ts               生成一局贪心对局，输出落子序列
 │   ├── autoplay-next.ts               自适应对局：给定已落子序列返回下一手
@@ -210,7 +235,9 @@ $env:PATH = "<DevEco>/tools/node;" + $env:PATH
 
 ## 规则逻辑已单独验证
 
-五个内核都不 import 任何 ArkUI，可以直接用 node（18+）的类型剥离运行：
+上述 Node.js 脚本把纯逻辑内核复制到独立临时目录，转换导入路径后运行测试，并在退出前清理目录。任何一组失败都会返回非零退出码。
+
+Windows 上也可以使用现有 PowerShell 入口。请确保 PATH 中的 Node.js 可直接执行 TypeScript，推荐 Node.js 24。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\run-logic-tests.ps1
@@ -264,7 +291,7 @@ powershell -ExecutionPolicy Bypass -File tools\run-logic-tests.ps1
 - 棋盘用 Canvas 自绘，没做无障碍描述（`accessibilityText`），后续可补。
 - 工程按 **API 12（5.0.0(12)）** 兼容编译、`modelVersion 5.0.0`；SDK 26 的编译器可以正常按 API 12 目标出包，能装在 HarmonyOS 5.x 及以上设备。
 - 点与方格一次点击只能画一条边；手机上点按精度按 `step*0.42` 半径判定，5×5 或随机大地图时边更短，手指较粗可能点到相邻边。
-- 若遇到脚手架不兼容：在 DevEco 里新建 Empty Ability 工程，把 `entry/src/main/ets/{pages,game}` 覆盖进去，并在 `main_pages.json` 补上三个页面的路径即可，业务代码不用改。
+- 若需要迁移到新建的 Empty Ability 工程，请一并迁移 `entry/src/main/ets/` 下的 `pages`、`game`、`common` 和所需的 `resources`。按 [页面清单](entry/src/main/resources/base/profile/main_pages.json) 注册大厅与六个游戏页面，对照 [模块配置](entry/src/main/module.json5) 合并麦克风权限及用途说明，再验证录音和资源加载。
 
 ## 开源许可
 
